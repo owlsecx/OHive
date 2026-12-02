@@ -1,0 +1,8 @@
+# compiled binary
+/OHive
+
+# build output
+dist/
+build/
+*.test
+*.out
