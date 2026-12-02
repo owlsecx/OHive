@@ -1,60 +1,145 @@
-# 🦉 OHive
+<h1 align="center">🦉 OHive</h1>
+
+<p align="center"><b>Windows Registry Hive Parser</b><br/>
+regf · key tree · value decode · persistence hunting · offline</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0c10?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Category-Forensics%20/%20DFIR-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Part%20of-OwlSec%20Toolkit-7b5ea7?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Version-1.0-cyan?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
-> **OHive** — Windows registry hive parser (regf) — key tree, value decode, ATT&CK persistence (offline) ║
+<p align="center">
+  <a href="https://github.com/owlsecx/OHive/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://owlsec.org"><b>owlsec.org</b></a>
+</p>
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY** — Use only on systems you own or have explicit written permission to test. Unauthorised use is illegal.
+> ⚠️ **AUTHORISED USE ONLY** — Parse only registry hives from systems you own or have authorisation to examine. Unauthorised use is illegal.
 
 ---
 
 ## 📌 Overview
 
-OHive is an offline-first OwlSec tool for Windows registry hive parser (regf) — key tree, value decode, ATT&CK persistence (offline). It provides an interactive cyan terminal UI and a full CLI with multi-format export (TXT, Markdown, JSON, CSV, SARIF), designed for authorized security work on Linux.
+> 🔓 **OHive is fully open source.** The complete source code is published in
+> this repository under the GNU GPL-3.0. Nothing is hidden: read it, build it, audit it.
+
+OHive is an offline windows registry hive parser written in Go. Registry persistence is still the first place I look on a Windows image, and I was tired of waiting on heavy forensic suites just to walk a hive and flag Run keys, services and IFEO. I wanted a single offline Go binary that understands regf, dumps the tree, and hunts the usual persistence spots with ATT&CK tags. Reports export as txt, Markdown, JSON, CSV or SARIF where applicable, and everything runs as one static binary with no third-party modules.
+
+---
+
+## 💭 Why I built this
+
+Registry persistence is still the first place I look on a Windows image, and I was tired of waiting on heavy forensic suites just to walk a hive and flag Run keys, services and IFEO. I wanted a single offline Go binary that understands regf, dumps the tree, and hunts the usual persistence spots with ATT&CK tags. That is OHive.
+
+— Khaled.s.Haddad
 
 ---
 
 ## ✨ Features
 
-- Parse Windows registry hives (regf) fully offline
-- Walk key trees and decode common value types
-- Highlight ATT&CK-relevant persistence locations
-- Dump and path-focused inspection modes
-- Interactive exploration plus CLI automation
-- Export findings to standard report formats
+- **regf hive parser** — header, cells, key tree and value decode
+- **Persistence hunting** across the usual Run / services / IFEO locations
+- MITRE ATT&CK technique tags
+- Key-tree dump and graded findings report (txt / md / json / csv / SARIF)
+- Synthetic hive demo and self-test — no real hive required
+- Standard library only — one static binary, fully offline
 
 ---
 
 ## ⚙️ Requirements
 
 - **Linux**
-- **Go 1.21+** (stdlib only; `CGO_ENABLED=0`)
+- From source: Go 1.22 or newer (standard library only)
+
+---
+
+## 📥 Install / Download
+
+**Prebuilt Linux x86-64 binary** — download `OHive` from the
+[v1.0 release](https://github.com/owlsecx/OHive/releases/tag/v1.0):
+
+```bash
+chmod +x OHive
+./OHive
+```
+
+**From source:**
+
+```bash
+git clone https://github.com/owlsecx/OHive.git
+cd OHive
+go build -o OHive .
+./OHive
+# or install it into your Go bin directory:
+go install github.com/owlsecx/OHive@latest
+```
 
 ---
 
 ## 🚀 Usage
 
 ```bash
-go build -ldflags="-s -w" -o OHive OHive.go
-./OHive --help
-./OHive --input SOFTWARE --tree
-./OHive --input SYSTEM --path ControlSet001\\Services --format json
-./OHive --list-attck
+# parse a hive and get the full findings report
+OHive --input SOFTWARE
+
+# dump the key tree
+OHive --input SYSTEM --tree
+
+# SARIF for a dashboard
+OHive --input NTUSER.DAT --format sarif --output hive.sarif
+
+# synthetic walkthrough, no hive needed
+OHive --demo
 ```
+
+Run `OHive` with no flags for the interactive menu. `--help` lists every flag.
+
+---
+
+## 🗂️ Project layout
+
+```
+main.go      flags, CLI / TUI dispatch and the demo
+ui.go        colours, banner, prompts and tables
+report.go    finding model, grading and TXT/MD/JSON/CSV/SARIF export
+hive.go      the regf parser: header, cells, key tree and value decoding
+synth.go     synthetic hive builder (used by the demo and self-tests)
+analyze.go   persistence detectors and key-tree rendering
+mitre.go     ATT&CK technique reference
+util.go      hashing, entropy, little-endian readers and FILETIME helpers
+help.go      in-app help pages
+selftest.go  round-trip and parser self-tests
+```
+
+---
+
+## 🔍 Transparency
+
+OHive is fully open source: the complete code is in this repository, so you can
+read exactly what it does. **No telemetry, no analytics, no licence check-in.**
+It uses only the Go standard library. Verify it yourself — read the source.
+
+Release signing, GPL compliance and vulnerability reporting:
+[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+
+---
+
+## 🤝 Feedback
+
+Found a bug or have an idea? Open an
+[issue](https://github.com/owlsecx/OHive/issues). Pull requests are welcome.
 
 ---
 
 ## 📦 Part of OwlSec Toolkit
 
-This tool is part of the **OwlSec** suite — a collection of 275+ security and privacy tools.
+OHive is part of the **OwlSec Toolkit**: 275+ original security and privacy
+tools, shipped in [Owl OS](https://github.com/owlsecx/owl-os).
 
 🔗 [owlsec.org](https://owlsec.org)
 
@@ -62,8 +147,6 @@ This tool is part of the **OwlSec** suite — a collection of 275+ security and 
 
 ## ©️ License
 
-**GNU General Public License v3.0** — © 2026 Owlsec LLC
+© 2026 Khaled.s.Haddad / Owlsec LLC
 
-This tool is free software: its full source code is published in this repository and you may study, modify and redistribute it under the GPL-3.0.
-
-> Other OwlSec tools are separate, independent programs under their own terms; many remain proprietary.
+Released under the [GNU General Public License v3.0](LICENSE).
