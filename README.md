@@ -4,16 +4,16 @@
 regf · key tree · value decode · persistence hunting · offline</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000" alt="Platform Linux"/>
-  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000" alt="Category OForensics"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
-  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Go 1.22+"/>
-  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/OHive/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/OHive/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -45,9 +45,12 @@ Registry persistence is still the first place I look on a Windows image, and I w
 - **regf hive parser** — header, cells, key tree and value decode
 - **Persistence hunting** across the usual Run / services / IFEO locations
 - MITRE ATT&CK technique tags
-- Key-tree dump and graded findings report (txt / md / json / csv / SARIF)
+- Key-tree dump and graded findings report (txt / md / json / csv / SARIF / HTML)
 - Synthetic hive demo and self-test — no real hive required
 - Standard library only — one static binary, fully offline
+- **Reads the values**: a normal Windows start-up entry or service is listed as a note,
+  script hosts, temporary folders and changed Winlogon values are findings
+- A file that is no hive, or a damaged one, gets no grade
 
 ---
 
@@ -61,7 +64,7 @@ Registry persistence is still the first place I look on a Windows image, and I w
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `OHive` from the
-[v1.0 release](https://github.com/owlsecx/OHive/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/OHive/releases/tag/v2.0.0):
 
 ```bash
 chmod +x OHive
@@ -95,6 +98,9 @@ OHive --input NTUSER.DAT --format sarif --output hive.sarif
 
 # synthetic walkthrough, no hive needed
 OHive --demo
+
+# one self-contained page
+OHive --input SOFTWARE --output report.html
 ```
 
 Run `OHive` with no flags for the interactive menu. `--help` lists every flag.
@@ -114,6 +120,8 @@ mitre.go     ATT&CK technique reference
 util.go      hashing, entropy, little-endian readers and FILETIME helpers
 help.go      in-app help pages
 selftest.go  round-trip and parser self-tests
+html.go      parts of the HTML page
+report_html.go  HTML report, output format and input
 ```
 
 ---

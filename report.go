@@ -37,6 +37,15 @@ type Report struct {
 	Findings    []Finding         `json:"findings"`
 	Stats       map[string]int    `json:"stats"`
 	Meta        map[string]string `json:"meta"`
+	Table       *ReportTable      `json:"table,omitempty"`
+	Unknown     bool              `json:"not_recognised,omitempty"` // no grade: the input is not what the tool reads
+}
+
+// ReportTable is a list that belongs to the report and is no finding.
+type ReportTable struct {
+	Title   string     `json:"title"`
+	Headers []string   `json:"headers"`
+	Rows    [][]string `json:"rows"`
 }
 
 func newReport(subject string) *Report {
@@ -105,7 +114,7 @@ func severityWeight(s string) float64 {
 	case "low":
 		return 3
 	case "info":
-		return 0.5
+		return 0
 	default:
 		return 1
 	}
@@ -123,9 +132,14 @@ func (r *Report) finalize() {
 	if score > 100 {
 		score = 100
 	}
+	if r.Unknown {
+		r.Score, r.Grade = 0, "N/A"
+		r.Summary = "not recognised, no grade"
+		return
+	}
 	r.Score = score
 	r.Grade = gradeFromScore(score)
-	r.Summary = fmt.Sprintf("%d findings · grade %s (%.1f/100)", len(r.Findings), r.Grade, r.Score)
+	r.Summary = fmt.Sprintf("%d findings, %d of them notes · grade %s (%.1f/100)", len(r.Findings), r.Stats["info"], r.Grade, r.Score)
 }
 
 func exportTXT(r *Report) string {
@@ -136,7 +150,7 @@ func exportTXT(r *Report) string {
 	b.WriteString(fmt.Sprintf("Grade     : %s (%.1f)\n", r.Grade, r.Score))
 	b.WriteString(fmt.Sprintf("Summary   : %s\n", r.Summary))
 	b.WriteString(strings.Repeat("=", 64) + "\n\n")
-	for _, f := range r.Findings {
+	for _, f := range sortedFindings(r) {
 		b.WriteString(fmt.Sprintf("[%s] %s — %s\n", f.Severity, f.ID, f.Title))
 		b.WriteString(fmt.Sprintf("  Category : %s\n", f.Category))
 		b.WriteString(fmt.Sprintf("  Location : %s\n", f.Location))
@@ -149,6 +163,12 @@ func exportTXT(r *Report) string {
 			b.WriteString(fmt.Sprintf("  Tags     : %s\n", strings.Join(f.Tags, ", ")))
 		}
 		b.WriteString("\n")
+	}
+	if r.Table != nil {
+		b.WriteString(r.Table.Title + "\n" + strings.Join(r.Table.Headers, " | ") + "\n")
+		for _, row := range r.Table.Rows {
+			b.WriteString(strings.Join(row, " | ") + "\n")
+		}
 	}
 	b.WriteString(fmt.Sprintf("\nStats: %v\n", r.Stats))
 	return b.String()
@@ -164,7 +184,7 @@ func exportMD(r *Report) string {
 	b.WriteString(fmt.Sprintf("| Grade | **%s** (%.1f) |\n", r.Grade, r.Score))
 	b.WriteString(fmt.Sprintf("| Summary | %s |\n\n", r.Summary))
 	b.WriteString("## Findings\n\n")
-	for _, f := range r.Findings {
+	for _, f := range sortedFindings(r) {
 		b.WriteString(fmt.Sprintf("### %s — %s (%s)\n\n", f.ID, f.Title, f.Severity))
 		b.WriteString(fmt.Sprintf("- **Category:** %s\n", f.Category))
 		b.WriteString(fmt.Sprintf("- **Location:** `%s`\n", f.Location))
@@ -189,6 +209,11 @@ func exportJSON(r *Report) string {
 func exportCSV(r *Report) string {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
+	if r.Table != nil {
+		_ = w.Write(r.Table.Headers)
+		_ = w.WriteAll(r.Table.Rows)
+		return buf.String()
+	}
 	_ = w.Write([]string{"id", "severity", "title", "category", "location", "evidence", "mitre", "score", "tags"})
 	for _, f := range r.Findings {
 		_ = w.Write([]string{f.ID, f.Severity, f.Title, f.Category, f.Location, f.Evidence,
@@ -311,6 +336,8 @@ func exportReport(r *Report, format, outPath string) error {
 		body = exportCSV(r)
 	case "sarif":
 		body = exportSARIF(r)
+	case "html":
+		body = exportHTML(r)
 	default:
 		return fmt.Errorf("unsupported format: %s", format)
 	}
@@ -323,19 +350,26 @@ func exportReport(r *Report, format, outPath string) error {
 
 func printReportSummary(r *Report) {
 	r.finalize()
-	okMsg(fmt.Sprintf("Grade %s (%.1f/100) — %d findings", r.Grade, r.Score, len(r.Findings)))
+	if r.Unknown {
+		warnMsg("Not recognised — no grade")
+	} else {
+		okMsg(r.Summary)
+	}
 	rows := [][]string{}
-	for _, f := range r.Findings {
+	for _, f := range sortedFindings(r) {
 		mitre := ""
 		if len(f.Mitre) > 0 {
 			mitre = f.Mitre[0]
 		}
-		rows = append(rows, []string{f.ID, f.Severity, truncate(f.Title, 40), mitre})
+		rows = append(rows, []string{f.ID, f.Severity, truncate(f.Title, 40), truncate(f.Evidence, 60), mitre})
 		if len(rows) >= 25 {
 			break
 		}
 	}
 	if len(rows) > 0 {
-		table([]string{"ID", "Sev", "Title", "MITRE"}, rows)
+		table([]string{"ID", "Sev", "Title", "Evidence", "MITRE"}, rows)
+		if n := len(r.Findings) - len(rows); n > 0 {
+			info(fmt.Sprintf("%d more, most serious first — save the report for all of them", n))
+		}
 	}
 }

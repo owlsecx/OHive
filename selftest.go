@@ -70,8 +70,8 @@ func runSelfTest() int {
 	for _, f := range r.Findings {
 		titles[f.Title] = true
 	}
-	check("Run-key persistence finding", titles["Run key autostart entry"], "")
-	check("executable-in-Run finding", titles["Run key autostart entry → executable"], "")
+	check("no finding for a plain number", !titles["Run key autostart entry"], "")
+	check("script host in Run finding", titles["Run key autostart entry: uses powershell"], "")
 
 	// Big-data / value type map sanity.
 	check("REG_MULTI_SZ type name", regValueTypes[7] == "REG_MULTI_SZ", regValueTypes[7])

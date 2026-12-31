@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"strings"
+	"unicode/utf8"
 )
 
 const BANNER = `
@@ -71,13 +71,12 @@ func banner() {
 
 func prompt(label string) string {
 	fmt.Print("  " + col("[»] ", YLW) + col(label+": ", W))
-	s, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	return strings.TrimSpace(s)
+	return readLine()
 }
 
 func pause() {
 	fmt.Print(col("\n  [↩] Press Enter to continue...", YLW))
-	bufio.NewReader(os.Stdin).ReadString('\n')
+	readLine()
 }
 
 func menu(title string, items [][2]string) string {
@@ -98,21 +97,21 @@ func menu(title string, items [][2]string) string {
 }
 
 func pad(s string, n int) string {
-	if len(s) >= n {
-		return s
+	if w := utf8.RuneCountInString(s); w < n {
+		return s + strings.Repeat(" ", n-w)
 	}
-	return s + strings.Repeat(" ", n-len(s))
+	return s
 }
 
 func table(headers []string, rows [][]string) {
 	w := make([]int, len(headers))
 	for i, h := range headers {
-		w[i] = len(h)
+		w[i] = utf8.RuneCountInString(h)
 	}
 	for _, r := range rows {
 		for i, c := range r {
-			if i < len(w) && len(c) > w[i] {
-				w[i] = len(c)
+			if i < len(w) && utf8.RuneCountInString(c) > w[i] {
+				w[i] = utf8.RuneCountInString(c)
 			}
 		}
 	}

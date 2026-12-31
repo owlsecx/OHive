@@ -17,10 +17,16 @@ import (
 )
 
 func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
+	r := []rune(strings.Map(func(c rune) rune {
+		if c < 32 || c == 127 {
+			return ' '
+		}
+		return c
+	}, s))
+	if len(r) <= n {
+		return string(r)
 	}
-	return s[:n-1] + "…"
+	return string(r[:n-1]) + "…"
 }
 
 func sha256hex(b []byte) string {

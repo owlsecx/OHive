@@ -97,8 +97,8 @@ func tuiHelp() {
 }
 
 var owlHelpAbout = []string{
-	"OHive parses Windows registry hive files offline with its own regf reader (no Windows and no external library). It reads SYSTEM, SOFTWARE, SECURITY, SAM and NTUSER.DAT files copied from a disk image or a live triage, walks the key tree and extracts forensic artefacts.",
-	"It flags persistence (Run / RunOnce keys, services set to autostart, Winlogon and AppInit hooks), recently used files, USB device history and other common investigation points, maps findings to MITRE ATT&CK and grades the hive.",
+	"OHive parses Windows registry hive files offline with its own regf reader (no Windows and no external library). It reads SYSTEM, SOFTWARE, SECURITY, SAM and NTUSER.DAT files copied from a disk image or a live triage, walks the key tree and looks for programs that start by themselves.",
+	"It flags persistence (Run / RunOnce keys, services, Winlogon, AppInit_DLLs and debugger hooks), maps findings to MITRE ATT&CK and grades the hive. Entries that every Windows has are listed as notes and do not lower the grade.",
 }
 
 var owlHelpFlow = []string{
@@ -114,7 +114,7 @@ var owlHelpMenu = []owlHelpItem{
 }
 
 var owlHelpTips = []owlHelpItem{
-	{"*", "Different hives hold different evidence: SYSTEM has services and USB history, SOFTWARE has Run keys, NTUSER.DAT has per-user activity. Analyze the one that fits your question."},
+	{"*", "Different hives hold different evidence: SYSTEM has the services, SOFTWARE has the Run keys and Winlogon of the machine, NTUSER.DAT has the Run keys of one user. Analyze the one that fits your question."},
 	{"*", "On the command line, --tree prints the key tree and --format json / sarif feeds the findings into other tools."},
 	{"*", "Copy hives from an image or triage set; never analyze a running system's live hive files directly."},
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 type HiveHeader struct {
@@ -64,6 +65,14 @@ func parseHiveHeader(data []byte) (*HiveHeader, []Finding) {
 	return h, findings
 }
 
+func wideText(s string) []byte {
+	var out []byte
+	for _, u := range utf16.Encode([]rune(s)) {
+		out = append(out, byte(u), byte(u>>8))
+	}
+	return out
+}
+
 func scanHiveCells(data []byte) []Finding {
 	findings := []Finding{}
 	// scan for ASCII key/value interesting strings
@@ -79,7 +88,8 @@ func scanHiveCells(data []byte) []Finding {
 	}
 	s := string(data)
 	for _, n := range needles {
-		if strings.Contains(s, n.N) {
+		wide := string(wideText(n.N))
+		if strings.Contains(s, n.N) || strings.Contains(s, wide) {
 			findings = append(findings, Finding{Severity: n.Sev, Title: n.Title, Evidence: n.N, Category: "hive-scan", Mitre: []string{n.Mitre}, Location: "hive", Tags: []string{n.N}})
 		}
 	}
@@ -144,13 +154,22 @@ func (hv *Hive) cell(rel uint32) []byte {
 	return hv.data[abs+4 : end]
 }
 
+// latin1: compressed names hold one byte per letter.
+func latin1(raw []byte) string {
+	out := make([]rune, len(raw))
+	for i, b := range raw {
+		out[i] = rune(b)
+	}
+	return string(out)
+}
+
 func decodeKeyName(p []byte, flags uint16, nlen int) string {
 	if 0x4C+nlen > len(p) || nlen < 0 {
 		return ""
 	}
 	raw := p[0x4C : 0x4C+nlen]
 	if flags&0x20 != 0 { // KEY_COMP_NAME → Latin-1/ASCII
-		return string(raw)
+		return latin1(raw)
 	}
 	return utf16leToString(raw)
 }
@@ -285,7 +304,7 @@ func (hv *Hive) readValue(rel uint32) (RegValue, bool) {
 	if nlen > 0 && 0x14+nlen <= len(p) {
 		raw := p[0x14 : 0x14+nlen]
 		if flags&0x0001 != 0 {
-			name = string(raw)
+			name = latin1(raw)
 		} else {
 			name = utf16leToString(raw)
 		}
@@ -303,7 +322,7 @@ func (hv *Hive) readValue(rel uint32) (RegValue, bool) {
 		data = buf[:n]
 	} else if realLen > 0 {
 		dc := hv.cell(dataOff)
-		if len(dc) >= 2 && string(dc[0:2]) == "db" {
+		if realLen > 16344 && len(dc) >= 8 && string(dc[0:2]) == "db" {
 			data = hv.readBigData(dc, realLen)
 		} else if dc != nil {
 			if realLen > len(dc) {
@@ -392,13 +411,5 @@ func utf16leToStringKeepAll(b []byte) string {
 	for i := range u {
 		u[i] = binary.LittleEndian.Uint16(b[i*2:])
 	}
-	return string(utf16Runes(u))
-}
-
-func utf16Runes(u []uint16) []rune {
-	var rs []rune
-	for i := 0; i < len(u); i++ {
-		rs = append(rs, rune(u[i]))
-	}
-	return rs
+	return string(utf16.Decode(u))
 }

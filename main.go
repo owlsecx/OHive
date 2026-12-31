@@ -27,7 +27,7 @@ const AUTHOR = "khaled.s.haddad"
 
 const WEBSITE = "owlsec.org"
 
-const VERSION = "1.0"
+const VERSION = "2.0.0"
 
 func writeUsageHeader(w io.Writer, extra string) {
 	fmt.Fprintf(w, "%s — %s\n", APPNAME, TAGLINE)
@@ -37,7 +37,7 @@ func writeUsageHeader(w io.Writer, extra string) {
 	fmt.Fprintf(w, "  -h, --help            Show this help\n")
 	fmt.Fprintf(w, "  --version             Print version\n")
 	fmt.Fprintf(w, "  --demo                Run self-contained demo with synthetic data\n")
-	fmt.Fprintf(w, "  --format FMT          Output format: txt|md|json|csv|sarif (default txt)\n")
+	fmt.Fprintf(w, "  --format FMT          Output format: txt|md|json|csv|sarif|html\n                        (default: from the ending of --output, else txt)\n")
 	fmt.Fprintf(w, "  --output FILE         Write report to FILE (default stdout)\n")
 	fmt.Fprintf(w, "  --no-color            Disable ANSI colors\n")
 	if extra != "" {
@@ -49,7 +49,7 @@ func writeUsageHeader(w io.Writer, extra string) {
 	fmt.Fprintf(w, "  %s --input SOFTWARE --format json --output hive.json\n", APPNAME)
 	fmt.Fprintf(w, "  %s --input SYSTEM --format sarif --output hive.sarif\n", APPNAME)
 	fmt.Fprintf(w, "  %s --demo\n\n", APPNAME)
-	fmt.Fprintf(w, "EXPORTS: TXT, Markdown, JSON, CSV, SARIF 2.1.0\n")
+	fmt.Fprintf(w, "EXPORTS: TXT, Markdown, JSON, CSV, SARIF 2.1.0, HTML\n")
 	fmt.Fprintf(w, "MITRE ATT&CK tags included on findings where applicable.\n")
 	fmt.Fprintf(w, "Grading scale: A+ … F based on finding severity weights.\n")
 }
@@ -78,29 +78,19 @@ func runAnalyze(path, format, output string) int {
 	hv, err := parseHive(data)
 	if err != nil {
 		// Still surface the header + a raw string scan so a damaged hive is useful.
-		h, hf := parseHiveHeader(data)
-		for _, f := range hf {
-			r.add(f)
+		h, _ := parseHiveHeader(data)
+		r.Unknown = true
+		r.add(Finding{Severity: "info", Title: "Not readable as a registry hive", Evidence: err.Error(), Category: "format", Location: path})
+		if h.Signature == "regf" {
+			for _, f := range scanHiveCells(data) {
+				r.add(f)
+			}
 		}
-		r.add(Finding{Severity: "high", Title: "Hive parse failed", Evidence: err.Error(), Category: "format", Mitre: []string{"T1112"}, Location: path})
-		for _, f := range scanHiveCells(data) {
-			r.add(f)
-		}
-		_ = h
-		r.finalize()
-		_ = exportReport(r, format, output)
-		if output != "" || format == "txt" {
-			printReportSummary(r)
-		}
+		_ = deliver(r, format, output)
 		return 1
 	}
 	analyzeHive(r, hv)
-	r.finalize()
-	_ = exportReport(r, format, output)
-	if output != "" || format == "txt" {
-		printReportSummary(r)
-	}
-	return 0
+	return deliver(r, format, output)
 }
 
 func printHelp() {
@@ -124,7 +114,7 @@ func runCLI(args []string) int {
 	fs.BoolVar(&showVersion, "version", false, "")
 	fs.BoolVar(&demo, "demo", false, "")
 	fs.BoolVar(&noColorFlag, "no-color", false, "")
-	fs.StringVar(&format, "format", "txt", "")
+	fs.StringVar(&format, "format", "", "")
 	fs.StringVar(&output, "output", "", "")
 	fs.StringVar(&input, "input", "", "")
 	fs.StringVar(&input, "path", "", "")
@@ -178,17 +168,12 @@ func runCLI(args []string) int {
 			errMsg(err.Error())
 			return 1
 		}
-		table([]string{"Key path", "Subkeys", "Values", "Modified (UTC)"}, keyTreeRows(hv, 200))
+		table([]string{"Key path", "Subkeys", "Values", "Modified (UTC)"}, keyTreeRows(hv, 0, 0))
 		okMsg(fmt.Sprintf("%d keys, %d values", len(hv.Keys), hv.valueCount))
 		return 0
 	}
 	if demo {
-		r := runDemo()
-		_ = exportReport(r, format, output)
-		if output != "" || format == "txt" {
-			printReportSummary(r)
-		}
-		return 0
+		return deliver(runDemo(), format, output)
 	}
 	if input == "" {
 		printHelp()
@@ -229,8 +214,11 @@ func runTUI() {
 				pause()
 				continue
 			}
-			table([]string{"Key path", "Subkeys", "Values", "Modified (UTC)"}, keyTreeRows(hv, 100))
+			table([]string{"Key path", "Subkeys", "Values", "Modified (UTC)"}, keyTreeRows(hv, 100, 48))
 			okMsg(fmt.Sprintf("%d keys, %d values", len(hv.Keys), hv.valueCount))
+			if len(hv.Keys) > 100 {
+				info("The first 100 are shown; " + APPNAME + " --input FILE --tree prints all of them.")
+			}
 			pause()
 		case "3":
 			table([]string{"ID", "Tactic", "Name"}, attckRows())

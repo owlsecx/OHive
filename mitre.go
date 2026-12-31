@@ -43,7 +43,15 @@ var attckDB = []AttckTech{
 	{"T1566", "Initial Access", "Phishing", "Phishing"},
 	{"T1566.001", "Initial Access", "Spearphishing Attachment", "Malicious attachment"},
 	{"T1574", "Persistence", "Hijack Execution Flow", "Hijack flow"},
+	{"T1070.006", "Defense Evasion", "Timestomp", "Change file times"},
+	{"T1530", "Collection", "Data from Cloud Storage", "Read cloud storage"},
+	{"T1543.003", "Persistence", "Windows Service", "Service persistence"},
+	{"T1546.010", "Persistence", "AppInit DLLs", "DLL loaded into every program"},
+	{"T1546.012", "Persistence", "Image File Execution Options Injection", "Debugger set for a program"},
+	{"T1547.004", "Persistence", "Winlogon Helper DLL", "Winlogon values"},
 }
+
+var usedTechniques = []string{"T1112", "T1543.003", "T1546.010", "T1546.012", "T1547.001", "T1547.004"}
 
 func attckLookup(id string) *AttckTech {
 	for i := range attckDB {
@@ -54,10 +62,13 @@ func attckLookup(id string) *AttckTech {
 	return nil
 }
 
+// attckRows lists the techniques this tool can report.
 func attckRows() [][]string {
 	rows := [][]string{}
-	for _, t := range attckDB {
-		rows = append(rows, []string{t.ID, t.Tactic, t.Name})
+	for _, id := range usedTechniques {
+		if t := attckLookup(id); t != nil {
+			rows = append(rows, []string{t.ID, t.Tactic, t.Name})
+		}
 	}
 	return rows
 }
